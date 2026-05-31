@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cloud-OS — Apps</title>
+<style>
+  :root[data-theme="dark"] {
+    --bg:#0c0c0e;--surface:#111114;--surface2:#18181c;--border:#26262e;
+    --text:#e1e1e8;--text2:#6b6b80;--text3:#3a3a48;
+    --accent:#4c8eff;--green:#3ecf6a;--red:#ff5f5f;--yellow:#f0c060;
+  }
+  :root[data-theme="light"] {
+    --bg:#f5f5f7;--surface:#ffffff;--surface2:#f0f0f2;--border:#d8d8e0;
+    --text:#1a1a1e;--text2:#5a5a70;--text3:#9a9aaa;
+    --accent:#2563eb;--green:#16a34a;--red:#dc2626;--yellow:#d97706;
+  }
+  *,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+  html,body{height:100%;background:var(--bg);color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
+    overflow:hidden;transition:background 0.2s,color 0.2s;}
+
+  #topbar{height:42px;background:var(--surface);border-bottom:1px solid var(--border);
+    display:flex;align-items:center;padding:0 20px;gap:0;flex-shrink:0;}
+  #wordmark{font-size:13px;font-weight:600;letter-spacing:0.06em;
+    text-transform:uppercase;margin-right:24px;color:var(--text);}
+  #wordmark span{color:var(--accent);}
+  .nav-link{height:42px;display:flex;align-items:center;padding:0 14px;
+    font-size:12px;color:var(--text2);text-decoration:none;letter-spacing:0.03em;
+    border-bottom:2px solid transparent;transition:color 0.2s,border-color 0.2s;}
+  .nav-link:hover{color:var(--text);}
+  .nav-link.active{color:var(--text);border-bottom-color:var(--accent);}
+  #spacer{flex:1;}
+  #server-addr{font-size:11px;color:var(--text3);
+    font-family:'JetBrains Mono','Fira Code',monospace;margin-right:12px;}
+  .topbar-btn{height:26px;padding:0 10px;background:var(--surface2);
+    border:1px solid var(--border);color:var(--text);font-size:11px;
+    cursor:pointer;transition:all 0.2s;margin-left:6px;}
+  .topbar-btn:hover{border-color:var(--accent);color:var(--accent);}
+  .topbar-btn.primary{background:var(--accent);color:#fff;border-color:var(--accent);}
+  .topbar-btn.primary:hover{opacity:0.85;}
+
+  /* layout */
+  #layout{display:flex;height:calc(100vh - 42px);overflow:hidden;}
+
+  /* apps list */
+  #apps-panel{width:340px;min-width:280px;border-right:1px solid var(--border);
+    display:flex;flex-direction:column;flex-shrink:0;background:var(--surface);}
+  #apps-header{height:40px;border-bottom:1px solid var(--border);
+    display:flex;align-items:center;padding:0 16px;gap:8px;flex-shrink:0;}
+  #apps-header-label{font-size:10px;font-weight:600;letter-spacing:0.1em;
+    text-transform:uppercase;color:var(--text3);flex:1;}
+  #apps-list{flex:1;overflow-y:auto;}
+
+  .app-item{padding:14px 16px;border-bottom:1px solid var(--border);
+    cursor:pointer;transition:background 0.1s;}
+  .app-item:hover{background:var(--surface2);}
+  .app-item.active{background:var(--surface2);border-left:2px solid var(--accent);}
+  .app-item-top{display:flex;align-items:center;gap:8px;margin-bottom:6px;}
+  .app-status-dot{width:7px;height:7px;border-radius:50%;flex-shrink:0;}
+  .app-status-dot.running{background:var(--green);animation:pulse 2s infinite;}
+  .app-status-dot.stopped{background:var(--text3);}
+  .app-status-dot.crashed{background:var(--red);animation:pulse 1s infinite;}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:0.4}}
+  .app-item-name{font-size:13px;font-weight:500;color:var(--text);flex:1;
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .app-item-port{font-size:11px;font-family:'JetBrains Mono','Fira Code',monospace;
+    color:var(--accent);}
+  .app-item-cmd{font-size:11px;color:var(--text3);
+    font-family:'JetBrains Mono','Fira Code',monospace;
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .app-item-meta{display:flex;gap:12px;margin-top:4px;}
+  .app-meta-tag{font-size:10px;color:var(--text3);}
+
+  .no-apps{padding:40px 16px;text-align:center;font-size:11px;color:var(--text3);
+    line-height:1.8;}
+
+  /* detail panel */
+  #detail-panel{flex:1;display:flex;flex-direction:column;overflow:hidden;}
+
+  /* detail header */
+  #detail-header{height:40px;border-bottom:1px solid var(--border);
+    display:flex;align-items:center;padding:0 16px;gap:8px;
+    flex-shrink:0;background:var(--surface);}
+  #detail-name{font-size:13px;font-weight:600;color:var(--text);flex:1;}
+  .action-btn{height:26px;padding:0 12px;background:transparent;
+    border:1px solid var(--border);color:var(--text);font-size:11px;
+    font-weight:500;cursor:pointer;transition:all 0.2s;
+    display:flex;align-items:center;gap:5px;}
+  .action-btn:hover{border-color:var(--text3);}
+  .action-btn.start{border-color:var(--green);color:var(--green);}
+  .action-btn.start:hover{background:rgba(62,207,106,0.1);}
+  .action-btn.stop{border-color:var(--yellow);color:var(--yellow);}
+  .action-btn.stop:hover{background:rgba(240,192,96,0.1);}
+  .action-btn.del{border-color:var(--red);color:var(--red);}
+  .action-btn.del:hover{background:rgba(255,95,95,0.1);}
+  .action-btn.open{border-color:var(--accent);color:var(--accent);}
+  .action-btn.open:hover{background:rgba(76,142,255,0.1);}
+
+  /* detail info bar */
+  #detail-info{height:36px;border-bottom:1px solid var(--border);
+    display:flex;align-items:center;padding:0 16px;gap:20px;
+    flex-shrink:0;background:var(--bg);}
+  .info-chip{font-size:11px;color:var(--text3);
+    font-family:'JetBrains Mono','Fira Code',monospace;}
+  .info-chip span{color:var(--text2);}
+
+  /* log area */
+  #log-area{flex:1;display:flex;flex-direction:column;overflow:hidden;}
+  #log-toolbar{height:32px;border-bottom:1px solid var(--border);
+    display:flex;align-items:center;padding:0 16px;gap:8px;flex-shrink:0;
+    background:var(--surface);}
+  #log-label{font-size:10px;font-weight:600;letter-spacing:0.1em;
+    text-transform:uppercase;color:var(--text3);flex:1;}
+  .log-btn{height:22px;padding:0 8px;background:transparent;
+    border:1px solid var(--border);color:var(--text2);font-size:10px;
+    cursor:pointer;transition:all 0.2s;}
+  .log-btn:hover{color:var(--text);border-color:var(--text3);}
+  #log-content{flex:1;overflow-y:auto;padding:12px 16px;
+    font-family:'JetBrains Mono','Fira Code',monospace;
+    font-size:12px;line-height:1.7;color:var(--text2);
+    white-space:pre-wrap;word-break:break-all;background:var(--bg);}
+  #log-content .log-err{color:var(--red);}
+  #log-content .log-marker{color:var(--text3);font-style:italic;}
+
+  /* empty detail */
+  #empty-detail{flex:1;display:flex;flex-direction:column;
+    align-items:center;justify-content:center;gap:12px;}
+  #empty-detail .ed-title{font-size:13px;color:var(--text2);}
+  #empty-detail .ed-hint{font-size:11px;color:var(--text3);}
+
+  /* register modal */
+  #modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,0.65);
+    display:none;align-items:center;justify-content:center;z-index:50;}
+  #modal-overlay.show{display:flex;}
+  #modal{background:var(--surface);border:1px solid var(--border);
+    padding:28px;width:460px;display:flex;flex-direction:column;gap:16px;}
+  #modal-title{font-size:13px;font-weight:600;color:var(--text);}
+  #modal-sub{font-size:11px;color:var(--text2);line-height:1.6;}
+  .form-row{display:flex;flex-direction:column;gap:6px;}
+  .form-label{font-size:10px;font-weight:600;letter-spacing:0.08em;
+    text-transform:uppercase;color:var(--text3);}
+  .form-input{background:var(--bg);border:1px solid var(--border);
+    color:var(--text);font-family:'JetBrains Mono','Fira Code',monospace;
+    font-size:13px;padding:9px 12px;outline:none;width:100%;
+    transition:border-color 0.2s;}
+  .form-input:focus{border-color:var(--accent);}
+  .form-row-inline{display:flex;gap:12px;}
+  .form-row-inline .form-row{flex:1;}
+  .form-check{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--text2);}
+  .form-check input{accent-color:var(--accent);}
+  #modal-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:4px;}
+  .mbtn{padding:8px 16px;font-size:11px;font-weight:600;letter-spacing:0.04em;
+    text-transform:uppercase;border:1px solid var(--border);cursor:pointer;
+    background:transparent;color:var(--text);transition:all 0.2s;}
+  .mbtn:hover{border-color:var(--text3);}
+  .mbtn.primary{background:var(--accent);color:#fff;border-color:var(--accent);}
+  .mbtn.primary:hover{opacity:0.85;}
+
+  /* toast */
+  #toast{position:fixed;bottom:20px;right:20px;background:var(--surface);
+    border:1px solid var(--border);padding:10px 16px;font-size:12px;
+    color:var(--text);opacity:0;transition:opacity 0.3s;pointer-events:none;z-index:100;}
+  #toast.show{opacity:1;}
+  #toast.ok{border-color:var(--green);color:var(--green);}
+  #toast.err{border-color:var(--red);color:var(--red);}
+
+  ::-webkit-scrollbar{width:4px;height:4px;}
+  ::-webkit-scrollbar-track{background:transparent;}
+  ::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px;}
+</style>
+</head>
+<body>
+
+<div id="topbar">
+  <div id="wordmark">Cloud<span>-OS</span></div>
+  <a href="/home"     class="nav-link">Home</a>
+  <a href="/terminal" class="nav-link">Terminal</a>
+  <a href="/files"    class="nav-link">Files</a>
+  <a href="/editor"   class="nav-link">Editor</a>
+  <a href="/monitor"  class="nav-link">Monitor</a>
+  <a href="/apps"     class="nav-link active">Apps</a>
+  <div id="spacer"></div>
+  <div id="server-addr"></div>
+  <button class="topbar-btn primary" onclick="showRegister()">+ Deploy App</button>
+  <button class="topbar-btn" onclick="toggleTheme()">☀ Light</button>
+</div>
+
+<div id="layout">
+
+  <!-- apps list -->
+  <div id="apps-panel">
+    <div id="apps-header">
+      <span id="apps-header-label">Applications</span>
+      <button class="log-btn" onclick="loadApps()">↺</button>
+    </div>
+    <div id="apps-list">
+      <div class="no-apps">No apps deployed yet.<br>Click <strong>+ Deploy App</strong> to get started.</div>
+    </div>
+  </div>
+
+  <!-- detail -->
+  <div id="detail-panel">
+    <div id="empty-detail">
+      <div class="ed-title">Select an app</div>
+      <div class="ed-hint">Click any app on the left to view details and logs</div>
+    </div>
+
+    <div id="app-detail" style="display:none;flex:1;flex-direction:column;overflow:hidden;">
+      <div id="detail-header">
+        <div id="detail-name">—</div>
+        <button class="action-btn open" id="btn-open"   onclick="openApp()">↗ Open</button>
+        <button class="action-btn start" id="btn-start" onclick="startApp()">▶ Start</button>
+        <button class="action-btn stop"  id="btn-stop"  onclick="stopApp()">■ Stop</button>
+        <button class="action-btn del"   id="btn-del"   onclick="deleteApp()">✕ Delete</button>
+      </div>
+      <div id="detail-info">
+        <div class="info-chip">Status: <span id="di-status">—</span></div>
+        <div class="info-chip">Port: <span id="di-port">—</span></div>
+        <div class="info-chip">PID: <span id="di-pid">—</span></div>
+        <div class="info-chip">Uptime: <span id="di-uptime">—</span></div>
+        <div class="info-chip">Restarts: <span id="di-restarts">—</span></div>
+      </div>
+      <div id="log-area">
+        <div id="log-toolbar">
+          <span id="log-label">Logs</span>
+          <button class="log-btn" onclick="clearLogView()">Clear view</button>
+          <button class="log-btn" id="autoscroll-btn" onclick="toggleAutoscroll()">↓ Auto-scroll ON</button>
+        </div>
+        <div id="log-content"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- register modal -->
+<div id="modal-overlay">
+  <div id="modal">
+    <div id="modal-title">Deploy New App</div>
+    <div id="modal-sub">Register an app with Cloud-OS. It will be managed, logged, and accessible via the port proxy.</div>
+    <div class="form-row">
+      <div class="form-label">App Name</div>
+      <input class="form-input" id="f-name" type="text" placeholder="My Flask App">
+    </div>
+    <div class="form-row">
+      <div class="form-label">Start Command</div>
+      <input class="form-input" id="f-cmd" type="text" placeholder="python3 /home/ubuntu/app.py">
+    </div>
+    <div class="form-row-inline">
+      <div class="form-row">
+        <div class="form-label">Port</div>
+        <input class="form-input" id="f-port" type="number" placeholder="5000">
+      </div>
+    </div>
+    <div class="form-check">
+      <input type="checkbox" id="f-autorestart" checked>
+      <label for="f-autorestart">Auto-restart on crash</label>
+    </div>
+    <div id="modal-actions">
+      <button class="mbtn" onclick="closeModal()">Cancel</button>
+      <button class="mbtn primary" onclick="registerApp()">Deploy</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+const TOKEN = localStorage.getItem('cloud_os_token');
+if (!TOKEN) window.location.href = '/';
+
+document.getElementById('server-addr').textContent = window.location.host;
+
+// ── Theme ─────────────────────────────────────────
+const html = document.documentElement;
+const savedTheme = localStorage.getItem('cloud_os_theme') || 'dark';
+html.setAttribute('data-theme', savedTheme);
+function toggleTheme() {
+  const next = html.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+  html.setAttribute('data-theme', next);
+  localStorage.setItem('cloud_os_theme', next);
+}
+
+// ── State ─────────────────────────────────────────
+let apps       = [];
+let selectedId = null;
+let logWs      = null;
+let autoscroll = true;
+
+// ── Toast ─────────────────────────────────────────
+function toast(msg, type='ok') {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.className = 'show '+type;
+  setTimeout(() => t.className = '', 2800);
+}
+
+// ── Load apps ─────────────────────────────────────
+async function loadApps() {
+  const res  = await fetch(`/api/apps/list?token=${TOKEN}`);
+  apps = await res.json();
+  renderList();
+  if (selectedId) {
+    const still = apps.find(a => a.id === selectedId);
+    if (still) updateDetail(still);
+  }
+}
+
+function renderList() {
+  const list = document.getElementById('apps-list');
+  if (!apps.length) {
+    list.innerHTML = `<div class="no-apps">No apps deployed yet.<br>Click <strong>+ Deploy App</strong> to get started.</div>`;
+    return;
+  }
+  list.innerHTML = apps.map(a => `
+    <div class="app-item ${a.id === selectedId ? 'active' : ''}"
+         onclick="selectApp('${a.id}')">
+      <div class="app-item-top">
+        <div class="app-status-dot ${a.status}"></div>
+        <div class="app-item-name">${a.name}</div>
+        <div class="app-item-port">${a.port ? ':'+a.port : ''}</div>
+      </div>
+      <div class="app-item-cmd">${a.command}</div>
+      <div class="app-item-meta">
+        <div class="app-meta-tag">${a.status}</div>
+        ${a.status === 'running' ? `<div class="app-meta-tag">up ${a.uptime}</div>` : ''}
+        ${a.restarts > 0 ? `<div class="app-meta-tag">${a.restarts} restart${a.restarts>1?'s':''}</div>` : ''}
+      </div>
+    </div>`).join('');
+}
+
+// ── Select app ────────────────────────────────────
+function selectApp(id) {
+  selectedId = id;
+  renderList();
+  const app = apps.find(a => a.id === id);
+  if (!app) return;
+  showDetail(app);
+  connectLogs(id);
+}
+
+function showDetail(app) {
+  document.getElementById('empty-detail').style.display = 'none';
+  const det = document.getElementById('app-detail');
+  det.style.display = 'flex';
+  updateDetail(app);
+}
+
+function updateDetail(app) {
+  document.getElementById('detail-name').textContent = app.name;
+  document.getElementById('di-status').textContent   = app.status;
+  document.getElementById('di-status').style.color   =
+    app.status === 'running' ? 'var(--green)' :
+    app.status === 'crashed' ? 'var(--red)'   : 'var(--text3)';
+  document.getElementById('di-port').textContent     = app.port || '—';
+  document.getElementById('di-pid').textContent      = app.pid  || '—';
+  document.getElementById('di-uptime').textContent   = app.uptime;
+  document.getElementById('di-restarts').textContent = app.restarts;
+
+  // show/hide buttons based on status
+  const running = app.status === 'running';
+  document.getElementById('btn-start').style.display = running ? 'none' : '';
+  document.getElementById('btn-stop').style.display  = running ? '' : 'none';
+  document.getElementById('btn-open').style.display  = app.port ? '' : 'none';
+}
+
+// ── Log streaming ─────────────────────────────────
+function connectLogs(id) {
+  if (logWs) { logWs.close(); logWs = null; }
+  document.getElementById('log-content').textContent = '';
+
+  const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+  logWs = new WebSocket(`${proto}://${location.host}/ws/logs?id=${id}&token=${TOKEN}`);
+
+  logWs.onmessage = e => {
+    const content = document.getElementById('log-content');
+    const text    = e.data;
+    // colorize
+    const colored = text
+      .replace(/Error|error|ERROR|Traceback|Exception/g, m => `<span class="log-err">${m}</span>`)
+      .replace(/(─── .*? ───)/g, m => `<span class="log-marker">${m}</span>`);
+    const span = document.createElement('span');
+    span.innerHTML = colored;
+    content.appendChild(span);
+    if (autoscroll) content.scrollTop = content.scrollHeight;
+  };
+
+  logWs.onerror = () => {
+    appendLog('── WebSocket error ──');
+  };
+}
+
+function appendLog(text) {
+  const content = document.getElementById('log-content');
+  content.textContent += text + '\n';
+  if (autoscroll) content.scrollTop = content.scrollHeight;
+}
+
+function clearLogView() {
+  document.getElementById('log-content').textContent = '';
+}
+
+function toggleAutoscroll() {
+  autoscroll = !autoscroll;
+  document.getElementById('autoscroll-btn').textContent =
+    '↓ Auto-scroll ' + (autoscroll ? 'ON' : 'OFF');
+}
+
+// ── App actions ───────────────────────────────────
+async function startApp() {
+  if (!selectedId) return;
+  const res = await fetch(`/api/apps/start?id=${selectedId}&token=${TOKEN}`, {method:'POST'});
+  if (res.ok) { toast('App started'); setTimeout(loadApps, 500); connectLogs(selectedId); }
+  else { const t = await res.text(); toast(t, 'err'); }
+}
+
+async function stopApp() {
+  if (!selectedId) return;
+  const res = await fetch(`/api/apps/stop?id=${selectedId}&token=${TOKEN}`, {method:'POST'});
+  if (res.ok) { toast('App stopped'); setTimeout(loadApps, 500); }
+  else toast('Failed to stop', 'err');
+}
+
+async function deleteApp() {
+  if (!selectedId) return;
+  const app = apps.find(a => a.id === selectedId);
+  if (!confirm(`Delete "${app?.name}"? This removes the app and all its logs.`)) return;
+  const res = await fetch(`/api/apps/delete?id=${selectedId}&token=${TOKEN}`, {method:'POST'});
+  if (res.ok) {
+    toast('App deleted');
+    selectedId = null;
+    if (logWs) { logWs.close(); logWs = null; }
+    document.getElementById('app-detail').style.display   = 'none';
+    document.getElementById('empty-detail').style.display = '';
+    loadApps();
+  } else toast('Failed to delete', 'err');
+}
+
+function openApp() {
+  const app = apps.find(a => a.id === selectedId);
+  if (app && app.port) window.open('/proxy/'+app.port+'/?token='+TOKEN, '_blank');
+}
+
+// ── Register modal ────────────────────────────────
+function showRegister() {
+  document.getElementById('modal-overlay').classList.add('show');
+  setTimeout(() => document.getElementById('f-name').focus(), 50);
+}
+function closeModal() {
+  document.getElementById('modal-overlay').classList.remove('show');
+  document.getElementById('f-name').value  = '';
+  document.getElementById('f-cmd').value   = '';
+  document.getElementById('f-port').value  = '';
+}
+
+async function registerApp() {
+  const name        = document.getElementById('f-name').value.trim();
+  const command     = document.getElementById('f-cmd').value.trim();
+  const port        = parseInt(document.getElementById('f-port').value) || 0;
+  const autoRestart = document.getElementById('f-autorestart').checked;
+
+  if (!name || !command) { toast('Name and command are required', 'err'); return; }
+
+  const res = await fetch(`/api/apps/register?token=${TOKEN}`, {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({ name, command, port, auto_restart: autoRestart })
+  });
+
+  if (!res.ok) { toast('Failed to register', 'err'); return; }
+  const app = await res.json();
+  closeModal();
+  toast('App registered — starting…');
+  await loadApps();
+
+  // auto-start after register
+  await fetch(`/api/apps/start?id=${app.id}&token=${TOKEN}`, {method:'POST'});
+  setTimeout(() => { loadApps(); selectApp(app.id); }, 800);
+}
+
+document.getElementById('modal-overlay').addEventListener('click', e => {
+  if (e.target === document.getElementById('modal-overlay')) closeModal();
+});
+
+// ── Init ──────────────────────────────────────────
+loadApps();
+setInterval(loadApps, 5000);
+</script>
+</body>
+</html>

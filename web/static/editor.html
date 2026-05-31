@@ -1,0 +1,996 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cloud-OS — Editor</title>
+<style>
+  :root[data-theme="dark"] {
+    --bg:#0c0c0e;--surface:#111114;--surface2:#18181c;--border:#26262e;
+    --text:#e1e1e8;--text2:#6b6b80;--text3:#3a3a48;
+    --accent:#4c8eff;--green:#3ecf6a;--red:#ff5f5f;--yellow:#f0c060;
+  }
+  :root[data-theme="light"] {
+    --bg:#f5f5f7;--surface:#ffffff;--surface2:#f0f0f2;--border:#d8d8e0;
+    --text:#1a1a1e;--text2:#5a5a70;--text3:#9a9aaa;
+    --accent:#2563eb;--green:#16a34a;--red:#dc2626;--yellow:#d97706;
+  }
+  *,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+  html,body{height:100%;background:var(--bg);color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
+    overflow:hidden;transition:background 0.2s,color 0.2s;}
+
+  /* topbar */
+  #topbar{height:42px;background:var(--surface);border-bottom:1px solid var(--border);
+    display:flex;align-items:center;padding:0 20px;gap:0;flex-shrink:0;}
+  #wordmark{font-size:13px;font-weight:600;letter-spacing:0.06em;
+    text-transform:uppercase;margin-right:24px;color:var(--text);}
+  #wordmark span{color:var(--accent);}
+  .nav-link{height:42px;display:flex;align-items:center;padding:0 14px;
+    font-size:12px;color:var(--text2);text-decoration:none;letter-spacing:0.03em;
+    border-bottom:2px solid transparent;transition:color 0.2s,border-color 0.2s;}
+  .nav-link:hover{color:var(--text);}
+  .nav-link.active{color:var(--text);border-bottom-color:var(--accent);}
+  .nav-link.disabled{color:var(--text3);cursor:not-allowed;pointer-events:none;}
+  #spacer{flex:1;}
+  #server-addr{font-size:11px;color:var(--text3);
+    font-family:'JetBrains Mono','Fira Code',monospace;margin-right:12px;}
+  .topbar-btn{height:26px;padding:0 10px;background:var(--surface2);
+    border:1px solid var(--border);color:var(--text);font-size:11px;
+    cursor:pointer;transition:all 0.2s;margin-left:6px;white-space:nowrap;}
+  .topbar-btn:hover{border-color:var(--accent);color:var(--accent);}
+  .topbar-btn.save{background:var(--accent);color:#fff;border-color:var(--accent);}
+  .topbar-btn.save:hover{opacity:0.85;}
+  .topbar-btn.unsaved{background:rgba(240,192,96,0.1);
+    border-color:var(--yellow);color:var(--yellow);}
+
+  /* layout */
+  #layout{display:flex;height:calc(100vh - 42px);overflow:hidden;}
+
+  /* file tree sidebar */
+  #sidebar{width:220px;min-width:160px;background:var(--surface);
+    border-right:1px solid var(--border);display:flex;
+    flex-direction:column;flex-shrink:0;}
+  #sidebar.collapsed{width:0;min-width:0;opacity:0;overflow:hidden;}
+  #sidebar-hdr{padding:0 12px;height:36px;display:flex;align-items:center;
+    justify-content:space-between;border-bottom:1px solid var(--border);flex-shrink:0;}
+  #sidebar-hdr-label{font-size:10px;font-weight:600;letter-spacing:0.1em;
+    text-transform:uppercase;color:var(--text3);}
+  #sidebar-hdr-btn{background:none;border:none;color:var(--text3);
+    cursor:pointer;font-size:14px;padding:2px 4px;transition:color 0.2s;}
+  #sidebar-hdr-btn:hover{color:var(--text);}
+  #file-tree{flex:1;overflow-y:auto;padding:4px 0;}
+  .ft-item{display:flex;align-items:center;gap:6px;padding:5px 12px;
+    font-size:12px;color:var(--text2);cursor:pointer;
+    transition:background 0.1s,color 0.1s;white-space:nowrap;
+    overflow:hidden;text-overflow:ellipsis;user-select:none;}
+  .ft-item:hover{background:var(--surface2);color:var(--text);}
+  .ft-item.active{background:var(--surface2);color:var(--accent);}
+  .ft-item.dir{font-weight:500;}
+  .ft-indent{padding-left:24px;}
+  .ft-indent2{padding-left:36px;}
+
+  /* resize handle */
+  .resize-handle{width:4px;background:transparent;cursor:col-resize;
+    flex-shrink:0;transition:background 0.15s;}
+  .resize-handle:hover,.resize-handle.dragging{background:var(--accent);}
+
+  /* editor area */
+  #editor-area{flex:1;display:flex;flex-direction:column;overflow:hidden;min-width:0;}
+
+  /* tab bar */
+  #tab-bar{height:36px;background:var(--surface);border-bottom:1px solid var(--border);
+    display:flex;align-items:flex-end;overflow-x:auto;flex-shrink:0;}
+  #tab-bar::-webkit-scrollbar{height:2px;}
+  .tab{height:34px;padding:0 14px;display:flex;align-items:center;gap:8px;
+    font-size:12px;color:var(--text2);cursor:pointer;border-bottom:2px solid transparent;
+    border-right:1px solid var(--border);white-space:nowrap;transition:all 0.15s;
+    background:var(--surface);flex-shrink:0;}
+  .tab:hover{color:var(--text);background:var(--surface2);}
+  .tab.active{color:var(--text);border-bottom-color:var(--accent);background:var(--bg);}
+  .tab-name{max-width:140px;overflow:hidden;text-overflow:ellipsis;}
+  .tab-dot{width:6px;height:6px;border-radius:50%;background:var(--yellow);
+    display:none;flex-shrink:0;}
+  .tab.unsaved .tab-dot{display:block;}
+  .tab-close{color:var(--text3);font-size:14px;line-height:1;
+    padding:0 2px;transition:color 0.15s;}
+  .tab-close:hover{color:var(--red);}
+  #no-tab{height:34px;display:flex;align-items:center;padding:0 16px;
+    font-size:11px;color:var(--text3);}
+
+  /* monaco container */
+  #monaco-container{flex:1;overflow:hidden;}
+
+  /* empty state */
+  #empty-state{flex:1;display:flex;flex-direction:column;align-items:center;
+    justify-content:center;gap:16px;}
+  #empty-state .es-title{font-size:13px;color:var(--text2);}
+  #empty-state .es-hint{font-size:11px;color:var(--text3);text-align:center;line-height:1.6;}
+  #empty-state .es-btn{height:30px;padding:0 16px;background:var(--accent);
+    color:#fff;border:none;font-size:12px;cursor:pointer;transition:opacity 0.2s;}
+  #empty-state .es-btn:hover{opacity:0.85;}
+
+  /* status bar */
+  #statusbar{height:22px;background:var(--accent);display:flex;align-items:center;
+    padding:0 12px;gap:16px;flex-shrink:0;}
+  #statusbar span{font-size:10px;color:rgba(255,255,255,0.8);
+    font-family:'JetBrains Mono','Fira Code',monospace;}
+  #statusbar #sb-file{color:#fff;font-weight:500;}
+
+  /* toast */
+  #toast{position:fixed;bottom:30px;right:20px;background:var(--surface);
+    border:1px solid var(--border);padding:10px 16px;font-size:12px;
+    color:var(--text);opacity:0;transition:opacity 0.3s;pointer-events:none;z-index:100;}
+  #toast.show{opacity:1;}
+  #toast.ok{border-color:var(--green);color:var(--green);}
+  #toast.err{border-color:var(--red);color:var(--red);}
+
+  /* file picker modal */
+  #picker-overlay{position:fixed;inset:0;background:rgba(0,0,0,0.6);
+    display:none;align-items:center;justify-content:center;z-index:50;}
+  #picker-overlay.show{display:flex;}
+  #picker{background:var(--surface);border:1px solid var(--border);
+    width:480px;max-height:70vh;display:flex;flex-direction:column;}
+  #picker-hdr{padding:12px 16px;border-bottom:1px solid var(--border);
+    display:flex;align-items:center;justify-content:space-between;}
+  #picker-title{font-size:12px;font-weight:600;color:var(--text);}
+  #picker-close{background:none;border:none;color:var(--text3);
+    cursor:pointer;font-size:18px;line-height:1;}
+  #picker-close:hover{color:var(--text);}
+  #picker-path{padding:8px 16px;font-size:11px;color:var(--text3);
+    font-family:'JetBrains Mono','Fira Code',monospace;
+    border-bottom:1px solid var(--border);background:var(--bg);}
+  #picker-list{flex:1;overflow-y:auto;}
+  .pk-item{display:flex;align-items:center;gap:8px;padding:8px 16px;
+    font-size:12px;color:var(--text2);cursor:pointer;
+    transition:background 0.1s,color 0.1s;border-bottom:1px solid var(--border);}
+  .pk-item:hover{background:var(--surface2);color:var(--text);}
+
+  ::-webkit-scrollbar{width:4px;height:4px;}
+  ::-webkit-scrollbar-track{background:transparent;}
+  ::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px;}
+</style>
+</head>
+<body>
+
+<div id="topbar">
+  <div id="wordmark">Cloud<span>-OS</span></div>
+  <a href="/home"     class="nav-link">Home</a>
+  <a href="/terminal" class="nav-link">Terminal</a>
+  <a href="/files"    class="nav-link">Files</a>
+  <a href="/editor"   class="nav-link active">Editor</a>
+  <a href="/monitor" class="nav-link">Monitor</a>
+  <a href="/apps" class="nav-link">Apps</a>
+  <div id="spacer"></div>
+  <div id="server-addr"></div>
+  <button class="topbar-btn" onclick="newUntitled()">＋ New File</button>
+  <button class="topbar-btn" onclick="showPicker()">📂 Open</button>
+  <button class="topbar-btn save" id="save-btn" onclick="saveFile()" style="display:none">💾 Save</button>
+  <button class="topbar-btn" onclick="toggleSidebar()">⬅ Tree</button>
+  <button class="topbar-btn" onclick="toggleTheme()">☀ Light</button>
+</div>
+
+<div id="layout">
+  <!-- file tree -->
+  <div id="sidebar">
+    <div id="sidebar-hdr">
+      <span id="sidebar-hdr-label">Explorer</span>
+    </div>
+    <div id="file-tree" id="file-tree"></div>
+  </div>
+
+  <div class="resize-handle" id="sidebar-handle"></div>
+
+  <!-- editor -->
+  <div id="editor-area">
+    <div id="tab-bar"><div id="no-tab">No file open</div><div id="new-file-tab-btn" onclick="newUntitled()" title="New file" style="height:34px;padding:0 14px;display:flex;align-items:center;font-size:18px;color:var(--text3);cursor:pointer;flex-shrink:0;transition:color 0.2s;border-left:1px solid var(--border);">+</div></div>
+    <div id="monaco-container"></div>
+    <div id="empty-state">
+      <div class="es-title">No file open</div>
+      <div class="es-hint">Open a file from the sidebar<br>or click Open to browse</div>
+      <button class="es-btn" onclick="showPicker()">Open File</button>
+    </div>
+    <div id="statusbar" style="display:none">
+      <span id="sb-file">—</span>
+      <span id="sb-lang">—</span>
+      <span id="sb-pos">Ln 1, Col 1</span>
+      <span id="sb-enc">UTF-8</span>
+    </div>
+  </div>
+</div>
+
+<!-- file picker -->
+<div id="picker-overlay">
+  <div id="picker">
+    <div id="picker-hdr">
+      <span id="picker-title">Open File</span>
+      <button id="picker-close" onclick="closePicker()">×</button>
+    </div>
+    <div id="picker-path">~</div>
+    <div id="picker-list"></div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/monaco-editor@0.45.0/min/vs/loader.js"></script>
+<script>
+const TOKEN = localStorage.getItem('cloud_os_token');
+if (!TOKEN) window.location.href = '/';
+
+document.getElementById('server-addr').textContent = window.location.host;
+
+// ── Theme ─────────────────────────────────────────
+const html = document.documentElement;
+const savedTheme = localStorage.getItem('cloud_os_theme') || 'dark';
+html.setAttribute('data-theme', savedTheme);
+
+function toggleTheme() {
+  const next = html.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+  html.setAttribute('data-theme', next);
+  localStorage.setItem('cloud_os_theme', next);
+  if (monacoEditor) {
+    monaco.editor.setTheme(next === 'dark' ? 'vs-dark' : 'vs');
+  }
+}
+
+// ── Monaco setup ──────────────────────────────────
+let monacoEditor = null;
+require.config({ paths: { vs: 'https://cdn.jsdelivr.net/npm/monaco-editor@0.45.0/min/vs' } });
+require(['vs/editor/editor.main'], function() {
+  monacoEditor = monaco.editor.create(document.getElementById('monaco-container'), {
+    value: '',
+    language: 'plaintext',
+    theme: savedTheme === 'dark' ? 'vs-dark' : 'vs',
+    fontSize: 14,
+    fontFamily: "'JetBrains Mono', 'Fira Code', 'Cascadia Code', monospace",
+    fontLigatures: true,
+    lineHeight: 22,
+    minimap: { enabled: true },
+    scrollBeyondLastLine: false,
+    smoothScrolling: true,
+    cursorBlinking: 'smooth',
+    cursorSmoothCaretAnimation: 'on',
+    renderWhitespace: 'selection',
+    bracketPairColorization: { enabled: true },
+    automaticLayout: true,
+    padding: { top: 12 },
+  });
+
+  monacoEditor.onDidChangeCursorPosition(e => {
+    document.getElementById('sb-pos').textContent =
+      `Ln ${e.position.lineNumber}, Col ${e.position.column}`;
+  });
+
+  monacoEditor.onDidChangeModelContent(() => {
+    if (activeTab !== null) {
+      tabs[activeTab].dirty = true;
+      renderTabs();
+      updateSaveBtn();
+    }
+  });
+
+  // Ctrl+S to save
+  monacoEditor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, saveFile);
+
+  // open file from URL param
+  const params = new URLSearchParams(window.location.search);
+  const pathParam = params.get('path');
+  if (pathParam) openFile(pathParam);
+  else loadTree('/');
+});
+
+// ── Tabs ──────────────────────────────────────────
+let tabs      = [];
+let activeTab = null;
+
+function getTabByPath(path) {
+  return tabs.findIndex(t => t.path === path);
+}
+
+function renderTabs() {
+  const bar = document.getElementById('tab-bar');
+  const plusBtn = '<div onclick="newUntitled()" title="New file" style="height:34px;padding:0 14px;display:flex;align-items:center;font-size:20px;color:var(--text3);cursor:pointer;flex-shrink:0;transition:color 0.2s;border-right:1px solid var(--border);" onmouseover="this.style.color=\'var(--accent)\'" onmouseout="this.style.color=\'var(--text3)\'">+</div>';
+  if (!tabs.length) {
+    bar.innerHTML = plusBtn + '<div id="no-tab" style="padding:0 16px;font-size:12px;color:var(--text3);">No file open</div>';
+    return;
+  }
+  bar.innerHTML = plusBtn + tabs.map((t,i) => `
+    <div class="tab ${i===activeTab?'active':''} ${t.dirty?'unsaved':''}"
+         onclick="switchTab(${i})">
+      <div class="tab-dot"></div>
+      <div class="tab-name" title="${t.path||t.name}">${t.name}</div>
+      <div class="tab-close" onclick="closeTab(event,${i})">×</div>
+    </div>`).join('');
+}
+
+function switchTab(i) {
+  if (activeTab === i) return;
+  // save current content to tab
+  if (activeTab !== null && monacoEditor) {
+    tabs[activeTab].content = monacoEditor.getValue();
+  }
+  activeTab = i;
+  const t = tabs[i];
+  const model = monaco.editor.createModel(t.content, getLang(t.name));
+  monacoEditor.setModel(model);
+  renderTabs();
+  updateSaveBtn();
+  updateStatusBar(t);
+  showEditor();
+}
+
+function closeTab(e, i) {
+  e.stopPropagation();
+  if (tabs[i].dirty && !confirm(`"${tabs[i].name}" has unsaved changes. Close anyway?`)) return;
+  tabs.splice(i, 1);
+  if (!tabs.length) { activeTab = null; showEmpty(); renderTabs(); return; }
+  activeTab = Math.min(i, tabs.length - 1);
+  switchTab(activeTab);
+}
+
+// ── Open file ─────────────────────────────────────
+async function openFile(path) {
+  closePicker();
+  const existing = getTabByPath(path);
+  if (existing !== -1) { switchTab(existing); return; }
+
+  const name = path.split('/').pop();
+  const res  = await fetch(`/api/files/read?path=${encodeURIComponent(path)}&token=${TOKEN}`);
+  if (!res.ok) { toast('Cannot open file', 'err'); return; }
+  const content = await res.text();
+
+  // save current tab content
+  if (activeTab !== null && monacoEditor) {
+    tabs[activeTab].content = monacoEditor.getValue();
+  }
+
+  tabs.push({ path, name, content, dirty: false });
+  activeTab = tabs.length - 1;
+
+  const model = monaco.editor.createModel(content, getLang(name));
+  monacoEditor.setModel(model);
+  renderTabs();
+  updateSaveBtn();
+  updateStatusBar(tabs[activeTab]);
+  showEditor();
+  loadTree('/');
+}
+
+// ── Save ──────────────────────────────────────────
+async function saveFile() {
+  if (activeTab === null) return;
+  const t = tabs[activeTab];
+  t.content = monacoEditor.getValue();
+  const res = await fetch(
+    `/api/files/write?path=${encodeURIComponent(t.path)}&token=${TOKEN}`,
+    { method: 'POST', body: t.content }
+  );
+  if (res.ok) {
+    t.dirty = false;
+    renderTabs();
+    updateSaveBtn();
+    toast('Saved '+t.name);
+  } else {
+    toast('Save failed', 'err');
+  }
+}
+
+function updateSaveBtn() {
+  const btn = document.getElementById('save-btn');
+  if (activeTab === null) { btn.style.display = 'none'; return; }
+  btn.style.display = '';
+  const dirty = tabs[activeTab]?.dirty;
+  btn.className = 'topbar-btn ' + (dirty ? 'unsaved' : 'save');
+  btn.textContent = dirty ? '● Save' : '💾 Saved';
+}
+
+// ── Status bar ────────────────────────────────────
+function updateStatusBar(t) {
+  document.getElementById('statusbar').style.display = '';
+  document.getElementById('sb-file').textContent = t.path;
+  document.getElementById('sb-lang').textContent = getLang(t.name).toUpperCase();
+}
+
+// ── Language detection ────────────────────────────
+function getLang(name) {
+  const ext = name.split('.').pop().toLowerCase();
+  const m = {
+    go:'go', js:'javascript', ts:'typescript', py:'python',
+    sh:'shell', bash:'shell', html:'html', css:'css',
+    json:'json', yaml:'yaml', yml:'yaml', md:'markdown',
+    sql:'sql', xml:'xml', toml:'ini', env:'ini',
+    c:'c', cpp:'cpp', rs:'rust', java:'java',
+  };
+  return m[ext] || 'plaintext';
+}
+
+// ── Show/hide ─────────────────────────────────────
+function showEditor() {
+  document.getElementById('monaco-container').style.display = '';
+  document.getElementById('empty-state').style.display      = 'none';
+  document.getElementById('statusbar').style.display        = '';
+}
+function showEmpty() {
+  document.getElementById('monaco-container').style.display = 'none';
+  document.getElementById('empty-state').style.display      = 'flex';
+  document.getElementById('statusbar').style.display        = 'none';
+  document.getElementById('save-btn').style.display         = 'none';
+}
+
+// ── Sidebar toggle ────────────────────────────────
+let sidebarOpen = true;
+function toggleSidebar() {
+  sidebarOpen = !sidebarOpen;
+  document.getElementById('sidebar').classList.toggle('collapsed', !sidebarOpen);
+  document.getElementById('sidebar-handle').style.display = sidebarOpen ? '' : 'none';
+}
+
+// ── Resize handle ─────────────────────────────────
+(function() {
+  const handle = document.getElementById('sidebar-handle');
+  const target = document.getElementById('sidebar');
+  let dragging = false, startX = 0, startW = 0;
+  handle.addEventListener('mousedown', e => {
+    dragging = true; startX = e.clientX; startW = target.offsetWidth;
+    handle.classList.add('dragging');
+    document.body.style.cursor = 'col-resize';
+    document.body.style.userSelect = 'none';
+  });
+  document.addEventListener('mousemove', e => {
+    if (!dragging) return;
+    const w = Math.max(160, startW + (e.clientX - startX));
+    target.style.width = w+'px'; target.style.minWidth = w+'px';
+  });
+  document.addEventListener('mouseup', () => {
+    if (!dragging) return;
+    dragging = false; handle.classList.remove('dragging');
+    document.body.style.cursor = ''; document.body.style.userSelect = '';
+  });
+})();
+
+// ── File tree ─────────────────────────────────────
+async function loadTree(path) {
+  const res = await fetch(`/api/files/list?path=${encodeURIComponent(path)}&token=${TOKEN}`);
+  if (!res.ok) return;
+  const entries = await res.json();
+  const tree = document.getElementById('file-tree');
+  tree.innerHTML = '';
+  renderTreeLevel(tree, entries, 0);
+}
+
+function renderTreeLevel(container, entries, depth) {
+  if (!entries) return;
+  entries.forEach(e => {
+    const div = document.createElement('div');
+    div.className = 'ft-item' + (depth > 0 ? ' ft-indent' : '');
+    div.style.paddingLeft = (12 + depth*14) + 'px';
+    const icon = e.is_dir ? '📁' : fileIcon(e.name);
+    div.innerHTML = `<span>${icon}</span><span>${e.name}</span>`;
+    if (e.is_dir) {
+      let open = false;
+      let childContainer = null;
+      div.onclick = async () => {
+        open = !open;
+        div.querySelector('span:first-child').textContent = open ? '📂' : '📁';
+        if (open) {
+          childContainer = document.createElement('div');
+          const res = await fetch(`/api/files/list?path=${encodeURIComponent(e.path)}&token=${TOKEN}`);
+          if (res.ok) {
+            const children = await res.json();
+            renderTreeLevel(childContainer, children, depth+1);
+          }
+          div.after(childContainer);
+        } else {
+          if (childContainer) { childContainer.remove(); childContainer = null; }
+        }
+      };
+    } else {
+      div.onclick = () => openFile(e.path);
+      if (activeTab !== null && tabs[activeTab]?.path === e.path) {
+        div.classList.add('active');
+      }
+    }
+    container.appendChild(div);
+  });
+}
+
+function fileIcon(name) {
+  const m = {go:'🟦',js:'🟨',ts:'🟦',py:'🐍',sh:'⚙️',md:'📄',
+    html:'🌐',css:'🎨',json:'📋',yaml:'📋',yml:'📋',
+    env:'🔒',pem:'🔑',key:'🔑',sql:'🗃️'};
+  return m[name.split('.').pop().toLowerCase()] || '📄';
+}
+
+// ── File picker ───────────────────────────────────
+let pickerPath = '/';
+
+async function showPicker() {
+  document.getElementById('picker-overlay').classList.add('show');
+  await loadPicker('/');
+}
+function closePicker() {
+  document.getElementById('picker-overlay').classList.remove('show');
+}
+async function loadPicker(path) {
+  pickerPath = path;
+  document.getElementById('picker-path').textContent = '~' + (path === '/' ? '' : path);
+  const list = document.getElementById('picker-list');
+  list.innerHTML = `<div class="pk-item" style="color:var(--text3)">Loading…</div>`;
+  const res = await fetch(`/api/files/list?path=${encodeURIComponent(path)}&token=${TOKEN}`);
+  const entries = res.ok ? await res.json() : [];
+  list.innerHTML = '';
+  if (path !== '/') {
+    const parent = path.split('/').slice(0,-1).join('/')||'/';
+    const up = document.createElement('div');
+    up.className = 'pk-item';
+    up.innerHTML = '<span>↩</span><span>..</span>';
+    up.onclick = () => loadPicker(parent);
+    list.appendChild(up);
+  }
+  entries.forEach(e => {
+    const div = document.createElement('div');
+    div.className = 'pk-item';
+    const icon = e.is_dir ? '📁' : fileIcon(e.name);
+    div.innerHTML = `<span>${icon}</span><span>${e.name}</span>`;
+    div.onclick = () => e.is_dir ? loadPicker(e.path) : openFile(e.path);
+    list.appendChild(div);
+  });
+}
+
+document.getElementById('picker-overlay').addEventListener('click', e => {
+  if (e.target === document.getElementById('picker-overlay')) closePicker();
+});
+
+// ── Toast ─────────────────────────────────────────
+function toast(msg, type='ok') {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.className = 'show '+type;
+  setTimeout(() => t.className = '', 2800);
+}
+
+// ── Init ──────────────────────────────────────────
+showEmpty();
+</script>
+</body>
+</html>
+<script>
+// ── New File ──────────────────────────────────────
+function showNewFile() {
+  const path = prompt('New file path (e.g. /home/ubuntu/myapp.py):');
+  if (!path || !path.trim()) return;
+  fetch(`/api/files/create?path=${encodeURIComponent(path.trim())}&token=${TOKEN}`, {method:'POST'})
+    .then(res => {
+      if (res.ok) { openFile(path.trim()); toast('File created'); }
+      else res.text().then(t => toast(t || 'Failed to create file', 'err'));
+    });
+}
+</script>
+<script>
+let untitledCounter = 0;
+
+function newUntitled() {
+  untitledCounter++;
+  const name = 'Untitled-' + untitledCounter;
+
+  if (activeTab !== null && monacoEditor) {
+    tabs[activeTab].content = monacoEditor.getValue();
+  }
+
+  tabs.push({ path: null, name, content: '', dirty: false, untitled: true });
+  activeTab = tabs.length - 1;
+
+  const model = monaco.editor.createModel('', 'plaintext');
+  monacoEditor.setModel(model);
+  renderTabs();
+  updateSaveBtn();
+  showEditor();
+  document.getElementById('statusbar').style.display = '';
+  document.getElementById('sb-file').textContent = name;
+  document.getElementById('sb-lang').textContent = 'PLAINTEXT';
+  monacoEditor.focus();
+}
+
+// override saveFile to handle untitled
+const _origSave = window.saveFile;
+window.saveFile = async function() {
+  if (activeTab === null) return;
+  const t = tabs[activeTab];
+
+  if (t.untitled || !t.path) {
+    // ask for save path
+    const path = prompt('Save as (full path e.g. /home/ubuntu/myapp.py):');
+    if (!path || !path.trim()) return;
+    t.path     = path.trim();
+    t.name     = path.trim().split('/').pop();
+    t.untitled = false;
+
+    // create the file first
+    const cr = await fetch(`/api/files/create?path=${encodeURIComponent(t.path)}&token=${TOKEN}`, {method:'POST'});
+    if (!cr.ok && cr.status !== 409) {
+      toast('Failed to create file', 'err'); return;
+    }
+  }
+
+  t.content = monacoEditor.getValue();
+  const res = await fetch(
+    `/api/files/write?path=${encodeURIComponent(t.path)}&token=${TOKEN}`,
+    { method:'POST', body: t.content }
+  );
+  if (res.ok) {
+    t.dirty = false;
+    renderTabs();
+    updateSaveBtn();
+    document.getElementById('sb-file').textContent = t.path;
+    const lang = getLang(t.name);
+    document.getElementById('sb-lang').textContent = lang.toUpperCase();
+    const model = monaco.editor.createModel(t.content, lang);
+    monacoEditor.setModel(model);
+    toast('Saved ' + t.name);
+  } else {
+    toast('Save failed', 'err');
+  }
+};
+</script>
+<script>
+// Override save for untitled files — use custom path input
+const __origSave = window.saveFile;
+window.saveFile = async function() {
+  if (activeTab === null) return;
+  const t = tabs[activeTab];
+
+  if (t.untitled || !t.path) {
+    showSaveAs(async (path) => {
+      t.path     = path;
+      t.name     = path.split('/').pop();
+      t.untitled = false;
+
+      const cr = await fetch(`/api/files/create?path=${encodeURIComponent(t.path)}&token=${TOKEN}`, {method:'POST'});
+      if (!cr.ok && cr.status !== 409) { toast('Failed to create file', 'err'); return; }
+
+      t.content = monacoEditor.getValue();
+      const res = await fetch(`/api/files/write?path=${encodeURIComponent(t.path)}&token=${TOKEN}`,
+        { method:'POST', body: t.content });
+      if (res.ok) {
+        t.dirty = false;
+        const lang = getLang(t.name);
+        monacoEditor.setModel(monaco.editor.createModel(t.content, lang));
+        renderTabs();
+        updateSaveBtn();
+        document.getElementById('sb-file').textContent = t.path;
+        document.getElementById('sb-lang').textContent = lang.toUpperCase();
+        toast('Saved ' + t.name);
+      } else toast('Save failed', 'err');
+    });
+    return;
+  }
+  __origSave();
+};
+
+// Save-as dialog using file picker
+function showSaveAs(cb) {
+  // create modal
+  const overlay = document.createElement('div');
+  overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.7);display:flex;align-items:center;justify-content:center;z-index:999;';
+
+  overlay.innerHTML = `
+    <div style="background:var(--surface);border:1px solid var(--border);padding:24px;width:440px;display:flex;flex-direction:column;gap:14px;">
+      <div style="font-size:13px;font-weight:600;color:var(--text);">Save File As</div>
+      <div style="font-size:11px;color:var(--text2);">Enter the full path where you want to save this file.</div>
+      <input id="saveas-input" type="text" placeholder="/home/ubuntu/myapp.py"
+        style="background:var(--bg);border:1px solid var(--border);color:var(--text);
+          font-family:'JetBrains Mono',monospace;font-size:13px;padding:9px 12px;
+          outline:none;width:100%;" />
+      <div style="font-size:10px;font-weight:600;letter-spacing:0.1em;text-transform:uppercase;color:var(--text3);">Quick locations</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button onclick="document.getElementById('saveas-input').value='/home/ubuntu/'" 
+          style="padding:4px 10px;background:var(--surface2);border:1px solid var(--border);color:var(--text2);font-size:11px;cursor:pointer;">~/</button>
+        <button onclick="document.getElementById('saveas-input').value='/home/ubuntu/cloud-os/web/static/'"
+          style="padding:4px 10px;background:var(--surface2);border:1px solid var(--border);color:var(--text2);font-size:11px;cursor:pointer;">web/static/</button>
+        <button onclick="document.getElementById('saveas-input').value='/home/ubuntu/cloud-os/'"
+          style="padding:4px 10px;background:var(--surface2);border:1px solid var(--border);color:var(--text2);font-size:11px;cursor:pointer;">cloud-os/</button>
+      </div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;">
+        <button onclick="this.closest('div[style*=fixed]').remove()"
+          style="padding:8px 16px;font-size:11px;font-weight:600;border:1px solid var(--border);
+            background:transparent;color:var(--text);cursor:pointer;">Cancel</button>
+        <button id="saveas-confirm"
+          style="padding:8px 16px;font-size:11px;font-weight:600;background:var(--accent);
+            color:#fff;border:none;cursor:pointer;">Save</button>
+      </div>
+    </div>`;
+
+  document.body.appendChild(overlay);
+
+  const input = document.getElementById('saveas-input');
+  input.focus();
+
+  document.getElementById('saveas-confirm').onclick = () => {
+    const path = input.value.trim();
+    if (!path) return;
+    overlay.remove();
+    cb(path);
+  };
+
+  input.addEventListener('keydown', e => {
+    if (e.key === 'Enter') document.getElementById('saveas-confirm').click();
+    if (e.key === 'Escape') overlay.remove();
+  });
+
+  overlay.addEventListener('click', e => {
+    if (e.target === overlay) overlay.remove();
+  });
+}
+</script>
+<script>
+function showSaveAs(cb) {
+  let pickerPath = '/';
+
+  const overlay = document.createElement('div');
+  overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.7);display:flex;align-items:center;justify-content:center;z-index:999;';
+
+  overlay.innerHTML = `
+    <div style="background:var(--surface);border:1px solid var(--border);
+      width:480px;max-height:75vh;display:flex;flex-direction:column;">
+
+      <div style="padding:14px 16px;border-bottom:1px solid var(--border);
+        display:flex;align-items:center;justify-content:space-between;flex-shrink:0;">
+        <div style="font-size:13px;font-weight:600;color:var(--text);">Save File As</div>
+        <div onclick="document.getElementById('saveas-overlay').remove()"
+          style="font-size:20px;color:var(--text3);cursor:pointer;line-height:1;">×</div>
+      </div>
+
+      <div id="saveas-path" style="padding:8px 16px;font-size:11px;
+        font-family:'JetBrains Mono',monospace;color:var(--text3);
+        border-bottom:1px solid var(--border);background:var(--bg);">~</div>
+
+      <div id="saveas-list" style="flex:1;overflow-y:auto;min-height:200px;max-height:300px;">
+        <div style="padding:20px;text-align:center;font-size:11px;color:var(--text3);">Loading…</div>
+      </div>
+
+      <div style="padding:12px 16px;border-top:1px solid var(--border);
+        display:flex;flex-direction:column;gap:10px;flex-shrink:0;background:var(--surface);">
+        <div style="font-size:10px;font-weight:600;letter-spacing:0.08em;
+          text-transform:uppercase;color:var(--text3);">File name</div>
+        <input id="saveas-filename" type="text" placeholder="e.g. app.py"
+          style="background:var(--bg);border:1px solid var(--border);
+            color:var(--text);font-family:'JetBrains Mono',monospace;
+            font-size:13px;padding:9px 12px;outline:none;width:100%;
+            transition:border-color 0.2s;"
+          onfocus="this.style.borderColor='var(--accent)'"
+          onblur="this.style.borderColor='var(--border)'"/>
+        <div style="display:flex;gap:8px;justify-content:flex-end;">
+          <button onclick="document.getElementById('saveas-overlay').remove()"
+            style="padding:8px 16px;font-size:11px;font-weight:600;
+              border:1px solid var(--border);background:transparent;
+              color:var(--text);cursor:pointer;">Cancel</button>
+          <button id="saveas-confirm"
+            style="padding:8px 16px;font-size:11px;font-weight:600;
+              background:var(--accent);color:#fff;border:none;cursor:pointer;">
+            Save Here</button>
+        </div>
+      </div>
+    </div>`;
+
+  overlay.id = 'saveas-overlay';
+  document.body.appendChild(overlay);
+
+  const input = document.getElementById('saveas-filename');
+  input.focus();
+
+  async function loadDir(path) {
+    pickerPath = path;
+    const pathEl = document.getElementById('saveas-path');
+    pathEl.textContent = '~' + (path === '/' ? '' : path);
+
+    const list = document.getElementById('saveas-list');
+    list.innerHTML = `<div style="padding:20px;text-align:center;font-size:11px;color:var(--text3);">Loading…</div>`;
+
+    const res = await fetch(`/api/files/list?path=${encodeURIComponent(path)}&token=${TOKEN}`);
+    const entries = res.ok ? await res.json() : [];
+
+    let html = '';
+
+    // parent dir
+    if (path !== '/') {
+      const parent = path.split('/').slice(0,-1).join('/') || '/';
+      html += `<div onclick="loadDir('${parent}')"
+        style="display:flex;align-items:center;gap:8px;padding:8px 16px;
+          font-size:12px;color:var(--text2);cursor:pointer;
+          border-bottom:1px solid var(--border);transition:background 0.1s;"
+        onmouseover="this.style.background='var(--surface2)'"
+        onmouseout="this.style.background=''">
+        <span>↩</span><span>..</span>
+      </div>`;
+    }
+
+    // only show directories in the browser
+    const dirs = (entries || []).filter(e => e.is_dir);
+    const files = (entries || []).filter(e => !e.is_dir);
+
+    dirs.forEach(e => {
+      html += `<div onclick="loadDir('${e.path}')"
+        style="display:flex;align-items:center;gap:8px;padding:8px 16px;
+          font-size:12px;color:var(--text2);cursor:pointer;
+          border-bottom:1px solid var(--border);transition:background 0.1s;"
+        onmouseover="this.style.background='var(--surface2)'"
+        onmouseout="this.style.background=''">
+        <span>📁</span><span>${e.name}</span>
+      </div>`;
+    });
+
+    files.forEach(e => {
+      html += `<div onclick="document.getElementById('saveas-filename').value='${e.name}'"
+        style="display:flex;align-items:center;gap:8px;padding:8px 16px;
+          font-size:12px;color:var(--text3);cursor:pointer;
+          border-bottom:1px solid var(--border);transition:background 0.1s;"
+        onmouseover="this.style.background='var(--surface2)'"
+        onmouseout="this.style.background=''">
+        <span>📄</span><span>${e.name}</span>
+      </div>`;
+    });
+
+    if (!dirs.length && !files.length) {
+      html = `<div style="padding:24px;text-align:center;font-size:11px;color:var(--text3);">Empty directory</div>`;
+    }
+
+    list.innerHTML = html;
+  }
+
+  document.getElementById('saveas-confirm').onclick = () => {
+    const filename = input.value.trim();
+    if (!filename) { input.style.borderColor = 'var(--red)'; return; }
+    const fullPath = pickerPath === '/' ? '/'+filename : pickerPath+'/'+filename;
+    overlay.remove();
+    cb(fullPath);
+  };
+
+  input.addEventListener('keydown', e => {
+    if (e.key === 'Enter') document.getElementById('saveas-confirm').click();
+    if (e.key === 'Escape') overlay.remove();
+  });
+
+  overlay.addEventListener('click', e => {
+    if (e.target === overlay) overlay.remove();
+  });
+
+  loadDir('/');
+}
+</script>
+<script>
+// Fix save-as folder navigation using event delegation
+document.addEventListener('click', function(e) {
+  const item = e.target.closest('[data-saveas-dir]');
+  if (item) {
+    const path = item.getAttribute('data-saveas-dir');
+    if (window._saveAsLoadDir) window._saveAsLoadDir(path);
+  }
+  const fileItem = e.target.closest('[data-saveas-file]');
+  if (fileItem) {
+    const name = fileItem.getAttribute('data-saveas-file');
+    const input = document.getElementById('saveas-filename');
+    if (input) input.value = name;
+  }
+});
+
+// Override showSaveAs completely with working version
+window.showSaveAs = function(cb) {
+  let pickerPath = '/';
+
+  const overlay = document.createElement('div');
+  overlay.id = 'saveas-overlay';
+  overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.7);display:flex;align-items:center;justify-content:center;z-index:999;';
+
+  overlay.innerHTML = `
+    <div style="background:var(--surface);border:1px solid var(--border);
+      width:480px;max-height:75vh;display:flex;flex-direction:column;">
+      <div style="padding:14px 16px;border-bottom:1px solid var(--border);
+        display:flex;align-items:center;justify-content:space-between;flex-shrink:0;">
+        <div style="font-size:13px;font-weight:600;color:var(--text);">Save File As</div>
+        <div id="saveas-close" style="font-size:20px;color:var(--text3);cursor:pointer;line-height:1;padding:0 4px;">×</div>
+      </div>
+      <div id="saveas-path" style="padding:8px 16px;font-size:11px;
+        font-family:'JetBrains Mono',monospace;color:var(--text3);
+        border-bottom:1px solid var(--border);background:var(--bg);">~</div>
+      <div id="saveas-list" style="flex:1;overflow-y:auto;min-height:200px;max-height:300px;"></div>
+      <div style="padding:12px 16px;border-top:1px solid var(--border);
+        display:flex;flex-direction:column;gap:10px;flex-shrink:0;">
+        <div style="font-size:10px;font-weight:600;letter-spacing:0.08em;
+          text-transform:uppercase;color:var(--text3);">File name</div>
+        <input id="saveas-filename" type="text" placeholder="e.g. app.py"
+          style="background:var(--bg);border:1px solid var(--border);color:var(--text);
+            font-family:'JetBrains Mono',monospace;font-size:13px;
+            padding:9px 12px;outline:none;width:100%;"/>
+        <div style="display:flex;gap:8px;justify-content:flex-end;">
+          <button id="saveas-cancel"
+            style="padding:8px 16px;font-size:11px;font-weight:600;
+              border:1px solid var(--border);background:transparent;
+              color:var(--text);cursor:pointer;">Cancel</button>
+          <button id="saveas-confirm"
+            style="padding:8px 16px;font-size:11px;font-weight:600;
+              background:var(--accent);color:#fff;border:none;cursor:pointer;">
+            Save Here</button>
+        </div>
+      </div>
+    </div>`;
+
+  document.body.appendChild(overlay);
+
+  function close() { overlay.remove(); window._saveAsLoadDir = null; }
+
+  document.getElementById('saveas-close').onclick  = close;
+  document.getElementById('saveas-cancel').onclick = close;
+  overlay.addEventListener('click', e => { if (e.target === overlay) close(); });
+
+  const input = document.getElementById('saveas-filename');
+  input.focus();
+
+  input.addEventListener('keydown', e => {
+    if (e.key === 'Enter') document.getElementById('saveas-confirm').click();
+    if (e.key === 'Escape') close();
+  });
+
+  document.getElementById('saveas-confirm').onclick = () => {
+    const filename = input.value.trim();
+    if (!filename) { input.style.borderColor = 'var(--red)'; return; }
+    const fullPath = pickerPath === '/' ? '/'+filename : pickerPath+'/'+filename;
+    close();
+    cb(fullPath);
+  };
+
+  async function loadDir(path) {
+    pickerPath = path;
+    document.getElementById('saveas-path').textContent = '~' + (path === '/' ? '' : path);
+
+    const list = document.getElementById('saveas-list');
+    list.innerHTML = `<div style="padding:20px;text-align:center;font-size:11px;color:var(--text3);">Loading…</div>`;
+
+    const res = await fetch(`/api/files/list?path=${encodeURIComponent(path)}&token=${TOKEN}`);
+    const entries = res.ok ? await res.json() : [];
+
+    list.innerHTML = '';
+
+    // parent row
+    if (path !== '/') {
+      const parent = path.split('/').slice(0,-1).join('/') || '/';
+      const el = document.createElement('div');
+      el.setAttribute('data-saveas-dir', parent);
+      el.style.cssText = 'display:flex;align-items:center;gap:8px;padding:8px 16px;font-size:12px;color:var(--text2);cursor:pointer;border-bottom:1px solid var(--border);';
+      el.innerHTML = '<span>↩</span><span>..</span>';
+      el.onmouseover = () => el.style.background = 'var(--surface2)';
+      el.onmouseout  = () => el.style.background = '';
+      list.appendChild(el);
+    }
+
+    const dirs  = (entries||[]).filter(e => e.is_dir);
+    const files = (entries||[]).filter(e => !e.is_dir);
+
+    dirs.forEach(e => {
+      const el = document.createElement('div');
+      el.setAttribute('data-saveas-dir', e.path);
+      el.style.cssText = 'display:flex;align-items:center;gap:8px;padding:8px 16px;font-size:12px;color:var(--text2);cursor:pointer;border-bottom:1px solid var(--border);';
+      el.innerHTML = `<span>📁</span><span>${e.name}</span>`;
+      el.onmouseover = () => el.style.background = 'var(--surface2)';
+      el.onmouseout  = () => el.style.background = '';
+      list.appendChild(el);
+    });
+
+    files.forEach(e => {
+      const el = document.createElement('div');
+      el.setAttribute('data-saveas-file', e.name);
+      el.style.cssText = 'display:flex;align-items:center;gap:8px;padding:8px 16px;font-size:12px;color:var(--text3);cursor:pointer;border-bottom:1px solid var(--border);';
+      el.innerHTML = `<span>📄</span><span>${e.name}</span>`;
+      el.onmouseover = () => el.style.background = 'var(--surface2)';
+      el.onmouseout  = () => el.style.background = '';
+      list.appendChild(el);
+    });
+
+    if (!dirs.length && !files.length) {
+      list.innerHTML = `<div style="padding:24px;text-align:center;font-size:11px;color:var(--text3);">Empty directory</div>`;
+    }
+  }
+
+  window._saveAsLoadDir = loadDir;
+  loadDir('/');
+};
+</script>

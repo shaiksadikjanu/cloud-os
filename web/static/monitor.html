@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cloud-OS — Monitor</title>
+<style>
+  :root[data-theme="dark"] {
+    --bg:#0c0c0e;--surface:#111114;--surface2:#18181c;--border:#26262e;
+    --text:#e1e1e8;--text2:#6b6b80;--text3:#3a3a48;
+    --accent:#4c8eff;--green:#3ecf6a;--red:#ff5f5f;--yellow:#f0c060;
+  }
+  :root[data-theme="light"] {
+    --bg:#f5f5f7;--surface:#ffffff;--surface2:#f0f0f2;--border:#d8d8e0;
+    --text:#1a1a1e;--text2:#5a5a70;--text3:#9a9aaa;
+    --accent:#2563eb;--green:#16a34a;--red:#dc2626;--yellow:#d97706;
+  }
+  *,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+  html,body{height:100%;background:var(--bg);color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
+    overflow:hidden;transition:background 0.2s,color 0.2s;}
+
+  #topbar{height:42px;background:var(--surface);border-bottom:1px solid var(--border);
+    display:flex;align-items:center;padding:0 20px;gap:0;flex-shrink:0;}
+  #wordmark{font-size:13px;font-weight:600;letter-spacing:0.06em;
+    text-transform:uppercase;margin-right:24px;color:var(--text);}
+  #wordmark span{color:var(--accent);}
+  .nav-link{height:42px;display:flex;align-items:center;padding:0 14px;
+    font-size:12px;color:var(--text2);text-decoration:none;letter-spacing:0.03em;
+    border-bottom:2px solid transparent;transition:color 0.2s,border-color 0.2s;}
+  .nav-link:hover{color:var(--text);}
+  .nav-link.active{color:var(--text);border-bottom-color:var(--accent);}
+  .nav-link.disabled{color:var(--text3);cursor:not-allowed;pointer-events:none;}
+  #spacer{flex:1;}
+  #server-addr{font-size:11px;color:var(--text3);
+    font-family:'JetBrains Mono','Fira Code',monospace;margin-right:12px;}
+  .topbar-btn{height:26px;padding:0 10px;background:var(--surface2);
+    border:1px solid var(--border);color:var(--text);font-size:11px;
+    cursor:pointer;transition:all 0.2s;margin-left:6px;}
+  .topbar-btn:hover{border-color:var(--accent);color:var(--accent);}
+
+  #main{height:calc(100vh - 42px);overflow-y:auto;padding:24px;
+    display:flex;flex-direction:column;gap:24px;}
+
+  .section-label{font-size:10px;font-weight:600;letter-spacing:0.1em;
+    text-transform:uppercase;color:var(--text3);margin-bottom:12px;
+    display:flex;align-items:center;gap:8px;}
+  .live-dot{width:5px;height:5px;border-radius:50%;background:var(--green);
+    animation:pulse 2s infinite;display:inline-block;}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:0.3}}
+
+  /* stats grid */
+  #stats-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;}
+
+  .stat-card{background:var(--surface);border:1px solid var(--border);padding:20px;}
+  .stat-card-label{font-size:10px;font-weight:600;letter-spacing:0.1em;
+    text-transform:uppercase;color:var(--text3);margin-bottom:12px;}
+  .stat-card-value{font-size:28px;font-weight:600;
+    font-family:'JetBrains Mono','Fira Code',monospace;
+    color:var(--text);margin-bottom:4px;line-height:1;}
+  .stat-card-sub{font-size:11px;color:var(--text2);margin-bottom:12px;}
+  .stat-bar-wrap{height:3px;background:var(--surface2);border-radius:2px;overflow:hidden;}
+  .stat-bar{height:100%;border-radius:2px;background:var(--accent);
+    transition:width 1s ease;}
+  .stat-bar.warn{background:var(--yellow);}
+  .stat-bar.crit{background:var(--red);}
+
+  /* cpu graph */
+  #graph-section{display:grid;grid-template-columns:2fr 1fr;gap:12px;}
+  .graph-card{background:var(--surface);border:1px solid var(--border);padding:20px;}
+  .graph-card-label{font-size:10px;font-weight:600;letter-spacing:0.1em;
+    text-transform:uppercase;color:var(--text3);margin-bottom:16px;}
+  #cpu-canvas{width:100%;height:80px;display:block;}
+
+  /* system info */
+  .info-card{background:var(--surface);border:1px solid var(--border);padding:20px;
+    display:flex;flex-direction:column;gap:10px;}
+  .info-row{display:flex;justify-content:space-between;align-items:center;
+    padding-bottom:10px;border-bottom:1px solid var(--border);}
+  .info-row:last-child{border-bottom:none;padding-bottom:0;}
+  .info-key{font-size:11px;color:var(--text2);}
+  .info-val{font-size:11px;font-family:'JetBrains Mono','Fira Code',monospace;
+    color:var(--text);}
+
+  /* processes */
+  #proc-section{display:flex;flex-direction:column;gap:12px;}
+  .proc-toolbar{display:flex;align-items:center;gap:8px;}
+  .proc-refresh{height:26px;padding:0 10px;background:var(--surface2);
+    border:1px solid var(--border);color:var(--text);font-size:11px;
+    cursor:pointer;transition:all 0.2s;}
+  .proc-refresh:hover{border-color:var(--accent);color:var(--accent);}
+
+  table{width:100%;border-collapse:collapse;background:var(--surface);
+    border:1px solid var(--border);}
+  thead th{padding:8px 16px;font-size:10px;font-weight:600;
+    letter-spacing:0.08em;text-transform:uppercase;color:var(--text3);
+    text-align:left;border-bottom:1px solid var(--border);
+    background:var(--surface);position:sticky;top:0;}
+  tbody tr{border-bottom:1px solid var(--border);transition:background 0.1s;}
+  tbody tr:hover{background:var(--surface2);}
+  td{padding:10px 16px;font-size:12px;color:var(--text2);}
+  .proc-name{color:var(--text);font-weight:500;}
+  .proc-port{font-family:'JetBrains Mono','Fira Code',monospace;
+    font-size:11px;color:var(--accent);}
+  .proc-ram{font-family:'JetBrains Mono','Fira Code',monospace;font-size:11px;}
+  .proc-cmd{font-family:'JetBrains Mono','Fira Code',monospace;
+    font-size:10px;color:var(--text3);max-width:240px;
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .status-dot{display:inline-block;width:6px;height:6px;
+    border-radius:50%;background:var(--green);margin-right:6px;}
+
+  .btn-stop{height:24px;padding:0 10px;background:transparent;
+    border:1px solid var(--border);color:var(--text2);font-size:10px;
+    font-weight:600;letter-spacing:0.04em;text-transform:uppercase;
+    cursor:pointer;transition:all 0.2s;}
+  .btn-stop:hover{border-color:var(--red);color:var(--red);}
+  .btn-open{height:24px;padding:0 10px;background:transparent;
+    border:1px solid var(--border);color:var(--text2);font-size:10px;
+    font-weight:600;letter-spacing:0.04em;text-transform:uppercase;
+    cursor:pointer;transition:all 0.2s;text-decoration:none;
+    display:inline-flex;align-items:center;}
+  .btn-open:hover{border-color:var(--accent);color:var(--accent);}
+
+  .empty-procs{padding:32px;text-align:center;font-size:11px;color:var(--text3);}
+
+  /* toast */
+  #toast{position:fixed;bottom:20px;right:20px;background:var(--surface);
+    border:1px solid var(--border);padding:10px 16px;font-size:12px;
+    color:var(--text);opacity:0;transition:opacity 0.3s;pointer-events:none;z-index:100;}
+  #toast.show{opacity:1;}
+  #toast.ok{border-color:var(--green);color:var(--green);}
+  #toast.err{border-color:var(--red);color:var(--red);}
+
+  ::-webkit-scrollbar{width:4px;}
+  ::-webkit-scrollbar-track{background:transparent;}
+  ::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px;}
+</style>
+</head>
+<body>
+
+<div id="topbar">
+  <div id="wordmark">Cloud<span>-OS</span></div>
+  <a href="/home"     class="nav-link">Home</a>
+  <a href="/terminal" class="nav-link">Terminal</a>
+  <a href="/files"    class="nav-link">Files</a>
+  <a href="/editor"   class="nav-link">Editor</a>
+  <a href="/monitor" class="nav-link">Monitor</a>
+  <a href="/apps" class="nav-link">Apps</a>
+  <div id="spacer"></div>
+  <div id="server-addr"></div>
+  <button class="topbar-btn" onclick="toggleTheme()">☀ Light</button>
+</div>
+
+<div id="main">
+
+  <!-- live stats -->
+  <div>
+    <div class="section-label"><span class="live-dot"></span> Live Stats</div>
+    <div id="stats-grid">
+      <div class="stat-card">
+        <div class="stat-card-label">CPU</div>
+        <div class="stat-card-value" id="cpu-val">—</div>
+        <div class="stat-card-sub">percent used</div>
+        <div class="stat-bar-wrap"><div class="stat-bar" id="cpu-bar" style="width:0%"></div></div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-card-label">RAM</div>
+        <div class="stat-card-value" id="ram-val">—</div>
+        <div class="stat-card-sub" id="ram-sub">— / —</div>
+        <div class="stat-bar-wrap"><div class="stat-bar" id="ram-bar" style="width:0%"></div></div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-card-label">Disk</div>
+        <div class="stat-card-value" id="disk-val">—</div>
+        <div class="stat-card-sub" id="disk-sub">— / —</div>
+        <div class="stat-bar-wrap"><div class="stat-bar" id="disk-bar" style="width:0%"></div></div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-card-label">Uptime</div>
+        <div class="stat-card-value" id="uptime-val" style="font-size:20px;padding-top:4px;">—</div>
+        <div class="stat-card-sub" id="hostname-val">—</div>
+        <div class="stat-bar-wrap"><div class="stat-bar" style="width:100%;background:var(--green)"></div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- cpu graph + system info -->
+  <div id="graph-section">
+    <div class="graph-card">
+      <div class="graph-card-label">CPU History (last 60s)</div>
+      <canvas id="cpu-canvas"></canvas>
+    </div>
+    <div class="info-card">
+      <div class="graph-card-label">System Info</div>
+      <div class="info-row">
+        <div class="info-key">OS</div>
+        <div class="info-val" id="os-val">—</div>
+      </div>
+      <div class="info-row">
+        <div class="info-key">Runtime</div>
+        <div class="info-val" id="go-val">—</div>
+      </div>
+      <div class="info-row">
+        <div class="info-key">Server</div>
+        <div class="info-val" id="server-val">—</div>
+      </div>
+      <div class="info-row">
+        <div class="info-key">Region</div>
+        <div class="info-val">ap-south-1</div>
+      </div>
+      <div class="info-row">
+        <div class="info-key">Instance</div>
+        <div class="info-val">t3.micro</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- running processes -->
+  <div id="proc-section">
+    <div class="section-label" style="margin-bottom:0">
+      <span>Running Apps</span>
+      <button class="proc-refresh" onclick="loadProcesses()">↺ Refresh</button>
+    </div>
+    <table>
+      <thead>
+        <tr>
+          <th>Name</th>
+          <th>Port</th>
+          <th>PID</th>
+          <th>RAM</th>
+          <th>Command</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody id="proc-tbody"></tbody>
+    </table>
+  </div>
+
+</div>
+
+<div id="toast"></div>
+
+<script>
+const TOKEN = localStorage.getItem('cloud_os_token');
+if (!TOKEN) window.location.href = '/';
+
+document.getElementById('server-addr').textContent = window.location.host;
+document.getElementById('server-val').textContent  = window.location.host;
+
+// ── Theme ─────────────────────────────────────────
+const html = document.documentElement;
+const savedTheme = localStorage.getItem('cloud_os_theme') || 'dark';
+html.setAttribute('data-theme', savedTheme);
+function toggleTheme() {
+  const next = html.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+  html.setAttribute('data-theme', next);
+  localStorage.setItem('cloud_os_theme', next);
+}
+
+// ── Toast ─────────────────────────────────────────
+function toast(msg, type='ok') {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.className = 'show '+type;
+  setTimeout(() => t.className = '', 2800);
+}
+
+// ── Format ────────────────────────────────────────
+function fmt(b) {
+  if (b >= 1073741824) return (b/1073741824).toFixed(1)+' GB';
+  return (b/1048576).toFixed(0)+' MB';
+}
+function pct(u,t) { return t ? Math.round(u/t*100) : 0; }
+function barClass(p) {
+  if (p > 85) return 'stat-bar crit';
+  if (p > 65) return 'stat-bar warn';
+  return 'stat-bar';
+}
+
+// ── CPU Graph ─────────────────────────────────────
+const canvas  = document.getElementById('cpu-canvas');
+const ctx     = canvas.getContext('2d');
+const history = new Array(60).fill(0);
+
+function drawGraph() {
+  const W = canvas.offsetWidth;
+  const H = 80;
+  canvas.width  = W;
+  canvas.height = H;
+
+  const theme = html.getAttribute('data-theme');
+  const gridColor  = theme === 'dark' ? '#26262e' : '#d8d8e0';
+  const lineColor  = '#4c8eff';
+  const fillColor  = theme === 'dark' ? 'rgba(76,142,255,0.1)' : 'rgba(37,99,235,0.08)';
+
+  ctx.clearRect(0, 0, W, H);
+
+  // grid lines
+  ctx.strokeStyle = gridColor;
+  ctx.lineWidth   = 1;
+  [0, 25, 50, 75, 100].forEach(v => {
+    const y = H - (v / 100) * H;
+    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+  });
+
+  if (history.every(v => v === 0)) return;
+
+  const step = W / (history.length - 1);
+
+  // fill
+  ctx.beginPath();
+  ctx.moveTo(0, H);
+  history.forEach((v, i) => {
+    ctx.lineTo(i * step, H - (v / 100) * H);
+  });
+  ctx.lineTo(W, H);
+  ctx.closePath();
+  ctx.fillStyle = fillColor;
+  ctx.fill();
+
+  // line
+  ctx.beginPath();
+  history.forEach((v, i) => {
+    const x = i * step;
+    const y = H - (v / 100) * H;
+    i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+  });
+  ctx.strokeStyle = lineColor;
+  ctx.lineWidth   = 2;
+  ctx.stroke();
+}
+
+// ── Stats ─────────────────────────────────────────
+async function loadStats() {
+  try {
+    const res = await fetch(`/api/stats?token=${TOKEN}`);
+    if (res.status === 401) { window.location.href = '/'; return; }
+    const d = await res.json();
+
+    const cpuPct  = Math.round(d.cpu_usage);
+    const ramPct  = pct(d.ram_used,  d.ram_total);
+    const diskPct = pct(d.disk_used, d.disk_total);
+
+    document.getElementById('cpu-val').textContent    = cpuPct + '%';
+    document.getElementById('ram-val').textContent    = ramPct + '%';
+    document.getElementById('disk-val').textContent   = diskPct + '%';
+    document.getElementById('ram-sub').textContent    = fmt(d.ram_used)+' / '+fmt(d.ram_total);
+    document.getElementById('disk-sub').textContent   = fmt(d.disk_used)+' / '+fmt(d.disk_total);
+    document.getElementById('uptime-val').textContent = d.uptime;
+    document.getElementById('hostname-val').textContent = d.hostname || '—';
+    document.getElementById('os-val').textContent     = d.os;
+    document.getElementById('go-val').textContent     = d.go_version;
+
+    const cpuBar  = document.getElementById('cpu-bar');
+    const ramBar  = document.getElementById('ram-bar');
+    const diskBar = document.getElementById('disk-bar');
+    cpuBar.style.width  = cpuPct  + '%'; cpuBar.className  = barClass(cpuPct);
+    ramBar.style.width  = ramPct  + '%'; ramBar.className  = barClass(ramPct);
+    diskBar.style.width = diskPct + '%'; diskBar.className = barClass(diskPct);
+
+    history.push(cpuPct);
+    if (history.length > 60) history.shift();
+    drawGraph();
+  } catch(e) {}
+}
+
+// ── Processes ─────────────────────────────────────
+async function loadProcesses() {
+  const tbody = document.getElementById('proc-tbody');
+  tbody.innerHTML = `<tr><td colspan="6" class="empty-procs">Loading…</td></tr>`;
+  try {
+    const res  = await fetch(`/api/processes?token=${TOKEN}`);
+    const data = await res.json();
+
+    if (!data || !data.length) {
+      tbody.innerHTML = `<tr><td colspan="6" class="empty-procs">No apps running on any port</td></tr>`;
+      return;
+    }
+
+    // hide cloud-os itself (port 8080)
+    const apps = data.filter(p => p.port !== 8080);
+
+    if (!apps.length) {
+      tbody.innerHTML = `<tr><td colspan="6" class="empty-procs">No user apps running — start one in the terminal</td></tr>`;
+      return;
+    }
+
+    tbody.innerHTML = apps.map(p => `
+      <tr>
+        <td><span class="status-dot"></span><span class="proc-name">${p.name}</span></td>
+        <td><span class="proc-port">${p.port}</span></td>
+        <td><span class="proc-ram">${p.pid || '—'}</span></td>
+        <td><span class="proc-ram">${p.ram}</span></td>
+        <td><span class="proc-cmd" title="${p.command}">${p.command || '—'}</span></td>
+        <td style="display:flex;gap:6px;align-items:center;padding-top:8px;">
+          <a class="btn-open" href="/proxy/${p.port}/?token=${TOKEN}" target="_blank">↗ Open</a>
+          <button class="btn-stop" onclick="stopApp(${p.pid},'${p.name}')">■ Stop</button>
+        </td>
+      </tr>`).join('');
+  } catch(e) {
+    tbody.innerHTML = `<tr><td colspan="6" class="empty-procs">Failed to load processes</td></tr>`;
+  }
+}
+
+async function stopApp(pid, name) {
+  if (!confirm(`Stop "${name}"? This will kill the process.`)) return;
+  const res = await fetch(`/api/kill?pid=${pid}&token=${TOKEN}`, {method:"POST"});
+  if (res.ok) {
+    toast('Stopped '+name);
+    setTimeout(loadProcesses, 800);
+  } else {
+    toast('Failed to stop '+name, 'err');
+  }
+}
+
+// ── Init ──────────────────────────────────────────
+loadStats();
+loadProcesses();
+setInterval(loadStats, 3000);
+setInterval(loadProcesses, 10000);
+window.addEventListener('resize', drawGraph);
+</script>
+</body>
+</html>

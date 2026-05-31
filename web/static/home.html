@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cloud-OS — Home</title>
+<style>
+  :root[data-theme="dark"] {
+    --bg:       #0c0c0e;
+    --surface:  #111114;
+    --surface2: #1a1a1f;
+    --border:   #2a2a35;
+    --text:     #f0f0f5;
+    --text2:    #a0a0b8;
+    --text3:    #5a5a70;
+    --accent:   #4c8eff;
+    --green:    #3ecf6a;
+    --red:      #ff5f5f;
+    --yellow:   #f0c060;
+    --card-bg:  #16161c;
+    --label:    #7878a0;
+  }
+  :root[data-theme="light"] {
+    --bg:       #f0f0f5;
+    --surface:  #ffffff;
+    --surface2: #e8e8f0;
+    --border:   #d0d0e0;
+    --text:     #0a0a14;
+    --text2:    #3a3a55;
+    --text3:    #7878a0;
+    --accent:   #2563eb;
+    --green:    #16a34a;
+    --red:      #dc2626;
+    --yellow:   #d97706;
+    --card-bg:  #ffffff;
+    --label:    #5a5a80;
+  }
+
+  *,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+  html,body{height:100%;background:var(--bg);color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
+    transition:background 0.2s,color 0.2s;}
+
+  /* topbar */
+  #topbar{height:48px;background:var(--surface);border-bottom:1px solid var(--border);
+    display:flex;align-items:center;padding:0 24px;gap:0;
+    position:sticky;top:0;z-index:10;}
+  #wordmark{font-size:14px;font-weight:700;letter-spacing:0.08em;
+    text-transform:uppercase;margin-right:28px;color:var(--text);}
+  #wordmark span{color:var(--accent);}
+  .nav-link{height:48px;display:flex;align-items:center;padding:0 14px;
+    font-size:13px;font-weight:500;color:var(--text2);text-decoration:none;
+    letter-spacing:0.02em;border-bottom:2px solid transparent;
+    transition:color 0.2s,border-color 0.2s;}
+  .nav-link:hover{color:var(--text);}
+  .nav-link.active{color:var(--text);border-bottom-color:var(--accent);}
+  #spacer{flex:1;}
+  #server-addr{font-size:11px;color:var(--text3);
+    font-family:'JetBrains Mono','Fira Code',monospace;margin-right:14px;}
+  #theme-toggle{height:28px;padding:0 12px;background:var(--surface2);
+    border:1px solid var(--border);color:var(--text2);font-size:12px;
+    cursor:pointer;transition:all 0.2s;border-radius:2px;}
+  #theme-toggle:hover{color:var(--text);border-color:var(--text3);}
+
+  /* main */
+  #main{max-width:1100px;margin:0 auto;padding:48px 28px;
+    display:grid;grid-template-columns:1fr 300px;gap:32px;}
+
+  /* section label */
+  .section-label{font-size:11px;font-weight:700;letter-spacing:0.12em;
+    text-transform:uppercase;color:var(--label);margin-bottom:16px;
+    display:flex;align-items:center;gap:8px;}
+
+  /* app grid */
+  #app-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;}
+
+  .app-card{background:var(--card-bg);border:1px solid var(--border);
+    padding:22px;text-decoration:none;color:var(--text);
+    display:flex;flex-direction:column;gap:10px;
+    transition:border-color 0.2s,box-shadow 0.2s,transform 0.15s;}
+  .app-card:hover:not(.disabled){
+    border-color:var(--accent);
+    box-shadow:0 0 0 1px var(--accent);
+    transform:translateY(-1px);}
+  .app-card.disabled{opacity:0.35;cursor:not-allowed;pointer-events:none;}
+
+  .app-icon{font-size:22px;margin-bottom:2px;}
+  .app-name{font-size:15px;font-weight:700;color:var(--text);letter-spacing:0.01em;}
+  .app-desc{font-size:12px;color:var(--text2);line-height:1.6;font-weight:400;}
+  .app-badge{font-size:10px;font-weight:700;letter-spacing:0.1em;
+    text-transform:uppercase;color:var(--green);
+    background:rgba(62,207,106,0.12);border:1px solid rgba(62,207,106,0.3);
+    padding:3px 8px;width:fit-content;border-radius:2px;}
+  .app-badge.soon{color:var(--text3);background:transparent;border-color:var(--border);}
+
+  /* stats panel */
+  #stats-panel{display:flex;flex-direction:column;gap:14px;}
+
+  .stat-card{background:var(--card-bg);border:1px solid var(--border);padding:18px 20px;}
+  .stat-row{display:flex;justify-content:space-between;
+    align-items:baseline;margin-bottom:10px;}
+  .stat-name{font-size:12px;font-weight:600;color:var(--text2);letter-spacing:0.03em;}
+  .stat-value{font-size:13px;font-weight:600;
+    font-family:'JetBrains Mono','Fira Code',monospace;color:var(--text);}
+  .stat-bar-wrap{height:4px;background:var(--surface2);border-radius:2px;overflow:hidden;}
+  .stat-bar{height:100%;border-radius:2px;background:var(--accent);transition:width 0.8s ease;}
+  .stat-bar.warn{background:var(--yellow);}
+  .stat-bar.crit{background:var(--red);}
+
+  .info-card{background:var(--card-bg);border:1px solid var(--border);
+    padding:18px 20px;display:flex;flex-direction:column;gap:12px;}
+  .info-row{display:flex;justify-content:space-between;align-items:center;
+    padding-bottom:12px;border-bottom:1px solid var(--border);}
+  .info-row:last-child{border-bottom:none;padding-bottom:0;}
+  .info-key{font-size:12px;font-weight:600;color:var(--text2);}
+  .info-val{font-size:12px;font-weight:500;
+    font-family:'JetBrains Mono','Fira Code',monospace;color:var(--text);}
+
+  .live-dot{width:6px;height:6px;border-radius:50%;background:var(--green);
+    animation:pulse 2s infinite;display:inline-block;}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:0.3}}
+
+  ::-webkit-scrollbar{width:4px;}
+  ::-webkit-scrollbar-track{background:transparent;}
+  ::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px;}
+</style>
+</head>
+<body>
+
+<div id="topbar">
+  <div id="wordmark">Cloud<span>-OS</span></div>
+  <a href="/home"     class="nav-link active">Home</a>
+  <a href="/terminal" class="nav-link">Terminal</a>
+  <a href="/files"    class="nav-link">Files</a>
+  <a href="/editor"   class="nav-link">Editor</a>
+  <a href="/monitor"  class="nav-link">Monitor</a>
+  <a href="/apps"     class="nav-link">Apps</a>
+  <div id="spacer"></div>
+  <div id="server-addr"></div>
+  <button id="theme-toggle" onclick="toggleTheme()">☀ Light</button>
+</div>
+
+<div id="main">
+  <div>
+    <div class="section-label">Applications</div>
+    <div id="app-grid">
+
+      <a href="/terminal" class="app-card">
+        <div class="app-icon">⬛</div>
+        <div class="app-name">Terminal</div>
+        <div class="app-desc">Full PTY shell session. Real Linux environment in your browser with multi-tab support.</div>
+        <div class="app-badge">Live</div>
+      </a>
+
+      <a href="/files" class="app-card">
+        <div class="app-icon">📁</div>
+        <div class="app-name">Files</div>
+        <div class="app-desc">Browse, upload, create and manage files on the server with live preview.</div>
+        <div class="app-badge">Live</div>
+      </a>
+
+      <a href="/editor" class="app-card">
+        <div class="app-icon">📝</div>
+        <div class="app-name">Editor</div>
+        <div class="app-desc">Monaco code editor connected to real server files with syntax highlighting.</div>
+        <div class="app-badge">Live</div>
+      </a>
+
+      <a href="/apps" class="app-card">
+        <div class="app-icon">🚀</div>
+        <div class="app-name">Apps</div>
+        <div class="app-desc">Deploy, manage and monitor your applications with live logs and auto-restart.</div>
+        <div class="app-badge">Live</div>
+      </a>
+
+      <a href="/monitor" class="app-card">
+        <div class="app-icon">📊</div>
+        <div class="app-name">Monitor</div>
+        <div class="app-desc">Live CPU, RAM, disk and process monitoring with real-time graphs.</div>
+        <div class="app-badge">Live</div>
+      </a>
+
+    </div>
+  </div>
+
+  <div id="stats-panel">
+    <div class="section-label"><span class="live-dot"></span> Server Status</div>
+
+    <div class="stat-card">
+      <div class="stat-row">
+        <div class="stat-name">RAM</div>
+        <div class="stat-value" id="ram-val">—</div>
+      </div>
+      <div class="stat-bar-wrap">
+        <div class="stat-bar" id="ram-bar" style="width:0%"></div>
+      </div>
+    </div>
+
+    <div class="stat-card">
+      <div class="stat-row">
+        <div class="stat-name">Disk</div>
+        <div class="stat-value" id="disk-val">—</div>
+      </div>
+      <div class="stat-bar-wrap">
+        <div class="stat-bar" id="disk-bar" style="width:0%"></div>
+      </div>
+    </div>
+
+    <div class="info-card">
+      <div class="info-row">
+        <div class="info-key">Uptime</div>
+        <div class="info-val" id="uptime-val">—</div>
+      </div>
+      <div class="info-row">
+        <div class="info-key">Runtime</div>
+        <div class="info-val" id="go-val">—</div>
+      </div>
+      <div class="info-row">
+        <div class="info-key">Server</div>
+        <div class="info-val" id="addr-val">—</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const TOKEN = localStorage.getItem('cloud_os_token');
+if (!TOKEN) window.location.href = '/';
+
+const html = document.documentElement;
+const savedTheme = localStorage.getItem('cloud_os_theme') || 'dark';
+html.setAttribute('data-theme', savedTheme);
+document.getElementById('theme-toggle').textContent = savedTheme === 'dark' ? '☀ Light' : '☾ Dark';
+document.getElementById('server-addr').textContent  = window.location.host;
+document.getElementById('addr-val').textContent     = window.location.host;
+
+function toggleTheme() {
+  const next = html.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+  html.setAttribute('data-theme', next);
+  localStorage.setItem('cloud_os_theme', next);
+  document.getElementById('theme-toggle').textContent = next === 'dark' ? '☀ Light' : '☾ Dark';
+}
+
+function fmt(b) {
+  if (b >= 1073741824) return (b/1073741824).toFixed(1)+' GB';
+  return (b/1048576).toFixed(0)+' MB';
+}
+function pct(u,t){ return t ? Math.round(u/t*100) : 0; }
+function barClass(p){
+  if (p > 85) return 'stat-bar crit';
+  if (p > 65) return 'stat-bar warn';
+  return 'stat-bar';
+}
+
+async function loadStats() {
+  try {
+    const res = await fetch(`/api/stats?token=${TOKEN}`);
+    if (res.status === 401) { window.location.href = '/'; return; }
+    const d = await res.json();
+    const rp = pct(d.ram_used,  d.ram_total);
+    const dp = pct(d.disk_used, d.disk_total);
+    document.getElementById('ram-val').textContent  = fmt(d.ram_used)+' / '+fmt(d.ram_total);
+    document.getElementById('disk-val').textContent = fmt(d.disk_used)+' / '+fmt(d.disk_total);
+    document.getElementById('uptime-val').textContent = d.uptime;
+    document.getElementById('go-val').textContent     = d.go_version;
+    const rb = document.getElementById('ram-bar');
+    const db = document.getElementById('disk-bar');
+    rb.style.width = rp+'%'; rb.className = barClass(rp);
+    db.style.width = dp+'%'; db.className = barClass(dp);
+  } catch(e) {}
+}
+
+loadStats();
+setInterval(loadStats, 5000);
+</script>
+</body>
+</html>
